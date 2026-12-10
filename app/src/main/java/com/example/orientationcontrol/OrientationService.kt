@@ -12,6 +12,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.RemoteViews
@@ -28,13 +29,20 @@ class OrientationService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // DEFAULT importance (without sound): LOW/silent notifications are collapsed and hide the buttons.
         val channel = NotificationChannel(
-            CHANNEL_ID, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW
+            CHANNEL_ID, getString(R.string.channel_name), NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
+            setSound(null, null)
+            enableVibration(false)
+            enableLights(false)
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        getSystemService(NotificationManager::class.java).apply {
+            deleteNotificationChannel("orientation_panel")
+            createNotificationChannel(channel)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -75,14 +83,18 @@ class OrientationService : Service() {
             removeOverlay()
             return
         }
+        // 1x1 transparent window: zero-size windows get no surface on newer Android and are ignored.
         val params = WindowManager.LayoutParams(
-            0, 0,
+            1, 1,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
-        ).apply { screenOrientation = mode.value }
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            screenOrientation = mode.value
+        }
 
         // Re-adding (not updating) the window makes every Android version re-evaluate orientation.
         removeOverlay()
@@ -123,16 +135,16 @@ class OrientationService : Service() {
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setContentIntent(openApp)
             .setOngoing(true)
-            .setSilent(true)
+            .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 
     companion object {
-        private const val CHANNEL_ID = "orientation_panel"
+        private const val CHANNEL_ID = "orientation_panel_v2"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "stop"
         private const val EXTRA_MODE = "mode"
