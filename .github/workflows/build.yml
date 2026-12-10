@@ -1,4 +1,4 @@
-name: Build APK
+name: Build & Test APK
 
 on:
   push:
@@ -29,19 +29,62 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk OrientationControl.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk app.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: OrientationControl-apk
-          path: OrientationControl.apk
+          name: apk
+          path: app.apk
 
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash .github/scripts/device-test.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-api${{ matrix.api }}
+          path: test-out
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" OrientationControl.apk \
-            --title "Build ${{ github.run_number }}" \
-            --notes "자동 빌드된 디버그 APK" --latest
+          mv app.apk OrientationControl.apk
+          gh release create "v${{ github.run_number }}" OrientationControl.apk \
+            --title "화면 회전 제어 v${{ github.run_number }}" \
+            --notes "에뮬레이터(Android 11, 14)에서 화면 회전 동작 테스트를 통과한 빌드입니다." --latest

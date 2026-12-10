@@ -13,13 +13,16 @@
     <string name="mode_sensor_portrait">세로 (센서)</string>
     <string name="mode_sensor_landscape">가로 (센서)</string>
 
-    <string name="perm_title">권한이 필요합니다</string>
-    <string name="perm_overlay">다른 앱 위에 표시 허용</string>
+    <string name="perm_overlay_title">1. 다른 앱 위에 표시 권한</string>
+    <string name="perm_overlay_desc">이 권한이 있어야 다른 앱과 홈 화면의 방향을 바꿀 수 있습니다. 버튼을 누른 뒤 목록에서 이 앱을 찾아 허용하세요.</string>
+    <string name="perm_overlay">권한 설정 열기</string>
+    <string name="perm_notification_title">2. 알림 권한</string>
+    <string name="perm_notification_desc">알림바에 회전 버튼 패널을 띄우려면 필요합니다.</string>
     <string name="perm_notification">알림 허용</string>
-
-    <string name="service_title">알림바 제어 패널</string>
-    <string name="service_desc">알림바에서 버튼 한 번으로 화면 방향을 바꿉니다</string>
+    <string name="status_on">적용 중: %1$s</string>
+    <string name="status_off">꺼져 있음 · 아래 모드를 누르면 바로 적용됩니다</string>
+    <string name="stop">회전 제어 끄기</string>
     <string name="boot_title">부팅 시 자동 시작</string>
-    <string name="section_mode">현재 회전 모드</string>
     <string name="section_buttons">알림바에 표시할 버튼</string>
+    <string name="tip_tile">빠른 설정 패널을 편집해 \'화면 회전\' 타일을 추가하면 한 번 탭으로 모드를 바꿀 수 있습니다. 앱 아이콘을 길게 눌러도 바로가기가 나옵니다.</string>
 </resources>

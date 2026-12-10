@@ -84,7 +84,8 @@ class OrientationService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply { screenOrientation = mode.value }
 
-        overlay?.let { windowManager.updateViewLayout(it, params); return }
+        // Re-adding (not updating) the window makes every Android version re-evaluate orientation.
+        removeOverlay()
         overlay = View(this).also { windowManager.addView(it, params) }
     }
 
@@ -117,6 +118,8 @@ class OrientationService : Service() {
             .setSmallIcon(current.icon)
             .setContentTitle(getString(current.label))
             .setCustomContentView(panel)
+            .setCustomBigContentView(panel)
+            .setCustomHeadsUpContentView(panel)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setContentIntent(openApp)
             .setOngoing(true)

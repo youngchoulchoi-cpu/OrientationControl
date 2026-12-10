@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="auto" android:enabled="true" android:icon="@drawable/ic_mode_auto" android:shortcutShortLabel="@string/mode_auto">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.example.orientationcontrol" android:targetClass="com.example.orientationcontrol.ModeShortcutActivity">
+            <extra android:name="mode" android:value="AUTO" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="portrait" android:enabled="true" android:icon="@drawable/ic_mode_portrait" android:shortcutShortLabel="@string/mode_portrait">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.example.orientationcontrol" android:targetClass="com.example.orientationcontrol.ModeShortcutActivity">
+            <extra android:name="mode" android:value="PORTRAIT" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="landscape" android:enabled="true" android:icon="@drawable/ic_mode_landscape" android:shortcutShortLabel="@string/mode_landscape">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.example.orientationcontrol" android:targetClass="com.example.orientationcontrol.ModeShortcutActivity">
+            <extra android:name="mode" android:value="LANDSCAPE" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="system" android:enabled="true" android:icon="@drawable/ic_mode_system" android:shortcutShortLabel="@string/mode_system">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.example.orientationcontrol" android:targetClass="com.example.orientationcontrol.ModeShortcutActivity">
+            <extra android:name="mode" android:value="SYSTEM" />
+        </intent>
+    </shortcut>
+</shortcuts>
