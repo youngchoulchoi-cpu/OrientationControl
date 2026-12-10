@@ -26,9 +26,10 @@ home() { adb shell input keyevent KEYCODE_HOME; }
 mode() { adb shell am start -n "$PKG/.ModeShortcutActivity" --es mode "$1" >/dev/null; }
 
 tap_desc() { # tap a node by content-desc in the current UI
+  local xy="" try
+  for try in 1 2; do
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb pull /sdcard/ui.xml "$OUT/ui-$2.xml" >/dev/null
-  local xy
   xy=$(python3 - "$OUT/ui-$2.xml" "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 for n in ET.parse(sys.argv[1]).iter('node'):
@@ -37,6 +38,11 @@ for n in ET.parse(sys.argv[1]).iter('node'):
         print((a + c) // 2, (b + d) // 2); break
 PY
 )
+  [ -n "$xy" ] && break
+  # Notification may be below the fold (e.g. landscape): scroll the shade and retry.
+  read -r W H < <(shot "scroll-$2")
+  adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*35/100)) 400; sleep 2
+  done
   if [ -z "$xy" ]; then
     log "FAIL could not find notification button '$1'"; FAIL=1
     python3 -c "import sys,xml.etree.ElementTree as E;print('visible:',[n.get('content-desc') or n.get('text') for n in E.parse(sys.argv[1]).iter('node') if n.get('content-desc') or n.get('text')][:60])" "$OUT/ui-$2.xml" | tee -a "$OUT/result.txt"

@@ -10,7 +10,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -24,6 +26,7 @@ class OrientationService : Service() {
 
     private val windowManager by lazy { getSystemService(WindowManager::class.java) }
     private var overlay: View? = null
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -50,6 +53,7 @@ class OrientationService : Service() {
 
         if (intent?.action == ACTION_STOP) {
             prefs.serviceEnabled = false
+            handler.removeCallbacksAndMessages(null)
             removeOverlay()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -68,11 +72,13 @@ class OrientationService : Service() {
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         )
         applyMode(mode)
+        scheduleReapply(mode)
         OrientationTileService.refresh(this)
         return START_STICKY
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         removeOverlay()
         super.onDestroy()
     }
@@ -96,9 +102,20 @@ class OrientationService : Service() {
             screenOrientation = mode.value
         }
 
-        // Re-adding (not updating) the window makes every Android version re-evaluate orientation.
-        removeOverlay()
-        overlay = View(this).also { windowManager.addView(it, params) }
+        // Add the new window before removing the old one so the display never falls back in between.
+        // Re-adding (not updating) makes every Android version re-evaluate the orientation.
+        val view = View(this)
+        windowManager.addView(view, params)
+        overlay?.let { runCatching { windowManager.removeView(it) } }
+        overlay = view
+    }
+
+    // Changes made during an app-switch animation can be dropped on Android 14+; apply again once it settles.
+    private fun scheduleReapply(mode: OrientationMode) {
+        handler.removeCallbacksAndMessages(null)
+        for (delay in longArrayOf(700, 2000)) {
+            handler.postDelayed({ if (Prefs(this).mode == mode) applyMode(mode) }, delay)
+        }
     }
 
     private fun removeOverlay() {
