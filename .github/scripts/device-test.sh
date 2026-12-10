@@ -16,7 +16,10 @@ expect() { # name expected(portrait|landscape)
   sleep 4
   read -r W H < <(shot "$1")
   local got=portrait; [ "$W" -gt "$H" ] && got=landscape
-  if [ "$got" = "$2" ]; then log "PASS $1: ${W}x${H} ($got)"; else log "FAIL $1: ${W}x${H} expected $2 got $got"; FAIL=1; fi
+  if [ "$got" = "$2" ]; then log "PASS $1: ${W}x${H} ($got)"; else
+    log "FAIL $1: ${W}x${H} expected $2 got $got"; FAIL=1
+    adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp|mRotation=|mLastOrientation|mOrientation" | head -10 | tee -a "$OUT/result.txt"
+  fi
 }
 
 home() { adb shell input keyevent KEYCODE_HOME; }
@@ -34,7 +37,11 @@ for n in ET.parse(sys.argv[1]).iter('node'):
         print((a + c) // 2, (b + d) // 2); break
 PY
 )
-  if [ -z "$xy" ]; then log "FAIL could not find notification button '$1'"; FAIL=1; return 1; fi
+  if [ -z "$xy" ]; then
+    log "FAIL could not find notification button '$1'"; FAIL=1
+    python3 -c "import sys,xml.etree.ElementTree as E;print('visible:',[n.get('content-desc') or n.get('text') for n in E.parse(sys.argv[1]).iter('node') if n.get('content-desc') or n.get('text')][:60])" "$OUT/ui-$2.xml" | tee -a "$OUT/result.txt"
+    return 1
+  fi
   adb shell input tap $xy
 }
 
@@ -62,9 +69,13 @@ mode SYSTEM; home; expect 06-system portrait
 adb shell dumpsys notification --noredact | grep -q "pkg=$PKG" && log "PASS notification posted" || { log "FAIL notification missing"; FAIL=1; }
 adb shell cmd statusbar expand-notifications; sleep 3
 shot 07-shade >/dev/null
-tap_desc "가로" shade1 && { adb shell cmd statusbar collapse; expect 08-notif-landscape landscape; }
+tap_desc "가로" shade1 && OK=1 || OK=0
+adb shell cmd statusbar collapse
+[ $OK = 1 ] && expect 08-notif-landscape landscape
 adb shell cmd statusbar expand-notifications; sleep 3
-tap_desc "세로" shade2 && { adb shell cmd statusbar collapse; expect 09-notif-portrait portrait; }
+tap_desc "세로" shade2 && OK=1 || OK=0
+adb shell cmd statusbar collapse
+[ $OK = 1 ] && expect 09-notif-portrait portrait
 
 # 4. Main screen also follows the forced mode
 mode LANDSCAPE
