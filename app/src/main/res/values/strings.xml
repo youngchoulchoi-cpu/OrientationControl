@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">화면 회전 제어</string>
+    <string name="tile_label">화면 회전</string>
+    <string name="channel_name">회전 제어 패널</string>
+
+    <string name="mode_system">시스템 기본</string>
+    <string name="mode_auto">자동 회전</string>
+    <string name="mode_portrait">세로</string>
+    <string name="mode_landscape">가로</string>
+    <string name="mode_reverse_portrait">세로 (거꾸로)</string>
+    <string name="mode_reverse_landscape">가로 (거꾸로)</string>
+    <string name="mode_sensor_portrait">세로 (센서)</string>
+    <string name="mode_sensor_landscape">가로 (센서)</string>
+
+    <string name="perm_title">권한이 필요합니다</string>
+    <string name="perm_overlay">다른 앱 위에 표시 허용</string>
+    <string name="perm_notification">알림 허용</string>
+
+    <string name="service_title">알림바 제어 패널</string>
+    <string name="service_desc">알림바에서 버튼 한 번으로 화면 방향을 바꿉니다</string>
+    <string name="boot_title">부팅 시 자동 시작</string>
+    <string name="section_mode">현재 회전 모드</string>
+    <string name="section_buttons">알림바에 표시할 버튼</string>
+</resources>

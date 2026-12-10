@@ -1,0 +1,158 @@
+package com.example.orientationcontrol
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.view.View
+import android.view.WindowManager
+import android.widget.RemoteViews
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+
+class OrientationService : Service() {
+
+    private val windowManager by lazy { getSystemService(WindowManager::class.java) }
+    private var overlay: View? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val channel = NotificationChannel(
+            CHANNEL_ID, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val prefs = Prefs(this)
+
+        if (intent?.action == ACTION_STOP) {
+            prefs.serviceEnabled = false
+            removeOverlay()
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            OrientationTileService.refresh(this)
+            return START_NOT_STICKY
+        }
+
+        intent?.getStringExtra(EXTRA_MODE)?.let { name ->
+            runCatching { OrientationMode.valueOf(name) }.onSuccess { prefs.mode = it }
+        }
+        prefs.serviceEnabled = true
+
+        val mode = prefs.mode
+        ServiceCompat.startForeground(
+            this, NOTIFICATION_ID, buildNotification(mode),
+            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        )
+        applyMode(mode)
+        OrientationTileService.refresh(this)
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        removeOverlay()
+        super.onDestroy()
+    }
+
+    // A zero-size overlay window with a fixed screenOrientation forces the whole display.
+    private fun applyMode(mode: OrientationMode) {
+        if (mode == OrientationMode.SYSTEM || !Settings.canDrawOverlays(this)) {
+            removeOverlay()
+            return
+        }
+        val params = WindowManager.LayoutParams(
+            0, 0,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply { screenOrientation = mode.value }
+
+        overlay?.let { windowManager.updateViewLayout(it, params); return }
+        overlay = View(this).also { windowManager.addView(it, params) }
+    }
+
+    private fun removeOverlay() {
+        overlay?.let { runCatching { windowManager.removeView(it) } }
+        overlay = null
+    }
+
+    private fun buildNotification(current: OrientationMode): Notification {
+        val panel = RemoteViews(packageName, R.layout.notification_panel)
+        panel.removeAllViews(R.id.container)
+        Prefs(this).buttons.forEach { mode ->
+            val button = RemoteViews(packageName, R.layout.notification_button)
+            button.setImageViewResource(R.id.icon, mode.icon)
+            button.setContentDescription(R.id.icon, getString(mode.label))
+            button.setInt(
+                R.id.button, "setBackgroundResource",
+                if (mode == current) R.drawable.bg_button_selected else 0
+            )
+            button.setOnClickPendingIntent(R.id.button, modePendingIntent(this, mode))
+            panel.addView(R.id.container, button)
+        }
+
+        val openApp = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(current.icon)
+            .setContentTitle(getString(current.label))
+            .setCustomContentView(panel)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setContentIntent(openApp)
+            .setOngoing(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "orientation_panel"
+        private const val NOTIFICATION_ID = 1
+        private const val ACTION_STOP = "stop"
+        private const val EXTRA_MODE = "mode"
+
+        fun start(context: Context) =
+            ContextCompat.startForegroundService(context, Intent(context, OrientationService::class.java))
+
+        fun setMode(context: Context, mode: OrientationMode) =
+            ContextCompat.startForegroundService(context, modeIntent(context, mode))
+
+        fun stop(context: Context) {
+            context.startService(
+                Intent(context, OrientationService::class.java).setAction(ACTION_STOP)
+            )
+        }
+
+        private fun modeIntent(context: Context, mode: OrientationMode) =
+            Intent(context, OrientationService::class.java).putExtra(EXTRA_MODE, mode.name)
+
+        private fun modePendingIntent(context: Context, mode: OrientationMode) =
+            PendingIntent.getForegroundService(
+                context, mode.ordinal + 100, modeIntent(context, mode),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+    }
+}

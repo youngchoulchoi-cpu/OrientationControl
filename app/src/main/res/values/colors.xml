@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notif_icon">#FF3C4043</color>
+    <color name="notif_selected_bg">#332F6FE4</color>
+    <color name="launcher_bg">#FF2F6FE4</color>
+    <color name="launcher_fg">#FFFFFFFF</color>
+</resources>
